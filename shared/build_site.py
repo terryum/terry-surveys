@@ -802,17 +802,19 @@ def build_chapter_html(ch_num, lang, chapters_meta, book_dir, lang_code, availab
     content_html = md_to_html_content(body_content, ch_num, lang)
     content_html = replace_citations_with_links(content_html, cite_map, ch_num, ref_list)
 
-    ref_section_title = '참고문헌' if lang == 'ko' else 'References'
+    sections = extract_sections(body_content, ch_num)
     ref_html = ''
     if ref_list:
-        ref_html = f'<section id="sec-references" class="content-section">\n'
+        ref_section_id = 'sec-references'
+        ref_section_title = '참고문헌' if lang == 'ko' else 'References'
+        sections.append({"id": ref_section_id, "title": ref_section_title})
+        ref_html = f'<section id="{ref_section_id}" class="content-section">\n'
         ref_html += f'<h2>{ref_section_title}</h2>\n'
         ref_html += build_references_list_html(ref_list, ch_num)
         ref_html += '\n</section>'
 
     content_html = content_html + '\n' + chapter_nav_html + '\n' + ref_html
 
-    sections = extract_sections(body, ch_num)
     sidebar_html = build_sidebar(sections, part_num)
 
     html = f'''<!DOCTYPE html>
