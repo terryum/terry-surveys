@@ -31,6 +31,24 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(scorecard["passed"], scorecard["hard_blockers"])
         self.assertGreaterEqual(scorecard["score"], scorecard["release_score"])
 
+    def test_exact_terry_post_accepts_translated_route_with_same_slug(self):
+        ledger = self.survey / "_research/source_ledger.jsonl"
+        original = "https://terryum.ai/papers/paper0"
+        korean = "https://terryum.ai/ko/posts/paper0"
+        ledger.write_text(ledger.read_text(encoding="utf-8").replace(original, korean), encoding="utf-8")
+        for language in ("ko", "en"):
+            manuscript = self.survey / f"book/{language}/ch01.md"
+            url = f"https://terryum.ai/{language}/posts/paper0"
+            manuscript.write_text(manuscript.read_text(encoding="utf-8").replace(original, url), encoding="utf-8")
+
+        scorecard = evaluate(self.root, "test-survey", "mini")
+        self.assertEqual(scorecard["metrics"]["missing_rendered_terry_links"], [])
+
+        english = self.survey / "book/en/ch01.md"
+        english.write_text(english.read_text(encoding="utf-8").replace("/paper0)", "/paper0-extra)"), encoding="utf-8")
+        scorecard = evaluate(self.root, "test-survey", "mini")
+        self.assertEqual(scorecard["metrics"]["missing_rendered_terry_links"], [("paper0", "en", korean)])
+
     def test_short_reviewed_chapter_without_tables_or_learning_block_can_pass(self):
         for lang in ("ko", "en"):
             chapter = self.survey / f"book/{lang}/ch01.md"

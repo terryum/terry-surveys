@@ -25,6 +25,7 @@ WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9'_-]*")
 KOREAN_RE = re.compile(r"[가-힣]+")
 FIGURE_RE = re.compile(r"!\[[^\]]*\]\([^\)]+\)")
 REFERENCE_HEADING_RE = re.compile(r"^##+\s+(References|Bibliography|참고문헌)\s*$", re.I | re.M)
+LOCALIZED_TERRY_POST_RE = re.compile(r"https://terryum\.ai/(?:ko|en)/posts/(?P<slug>[a-z0-9_-]+)/?")
 LATIN_PROSE_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])[A-Za-z][A-Za-z'-]*(?![A-Za-z0-9_])")
 LATIN_UNIT_TOKENS = {
     "cm", "mm", "km", "kg", "mg", "ms", "hz", "khz", "mhz", "ghz",
@@ -859,7 +860,19 @@ def evaluate(root: Path, slug: str, profile_name: str = "full") -> Dict[str, Any
     linked = [row for row in eligible if row.get("terry_link")]
     link_coverage = 100.0 * len(linked) / max(1, len(eligible)) if eligible else 100.0
     book_text = {lang: "\n".join(md.read_text(encoding="utf-8", errors="ignore") for md in sorted((path / "book" / lang).glob("ch*.md"))) for lang in ("ko", "en")}
-    missing_rendered_links = [(row.get("source_id"), lang, row.get("terry_link")) for row in linked for lang in ("ko", "en") if str(row.get("terry_link")) not in book_text[lang]]
+    missing_rendered_links = []
+    for row in linked:
+        url = str(row["terry_link"])
+        post = LOCALIZED_TERRY_POST_RE.fullmatch(url)
+        for lang, text in book_text.items():
+            if post:
+                post_slug = re.escape(post["slug"])
+                exact_post = rf"(?<=[<(])https://terryum\.ai/(?:ko|en)/posts/{post_slug}/?(?=[>)])"
+                if re.search(exact_post, text):
+                    continue
+            elif url in text:
+                continue
+            missing_rendered_links.append((row.get("source_id"), lang, url))
     ledger_ids = {str(row.get("source_id")) for row in source_ledger if row.get("source_id")}
     unknown_claim_sources = sorted({str(source_id) for row in claims for source_id in row.get("source_ids", []) if str(source_id) not in ledger_ids})
     metrics.update({"source_ledger_rows": len(source_ledger), "invalid_source_ledger_rows": len(invalid_ledger_rows), "source_ledger_schema_errors": ledger_schema_errors, "source_ledger_errors": ledger_errors, "unknown_claim_source_ids": unknown_claim_sources, "eligible_terry_links": len(eligible), "inserted_terry_links": len(linked), "terry_link_coverage": round(link_coverage, 1), "missing_rendered_terry_links": missing_rendered_links})
